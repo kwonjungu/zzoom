@@ -179,6 +179,18 @@ test('쪽 지우기: epoch 올라가고 옛 선 지움, 옛 epoch 저장 거절,
     } finally { s.close(); }
 });
 
+test('감사 4차 M1: 함께 쪽에 옛 선이 500개를 넘어도 쪽 지우기 한 번에 모두 지운다', async () => {
+    const s = await setup();
+    try {
+        for (let i = 0; i < 1200; i++) s.fb.docs.set(`class_lessons/${LID}/strokes/kold${String(i).padStart(10, '0')}`, { ...pen(), page: 1, epoch: 0, by: 't', at: 1 });
+        const r = await s.call('POST', `/lessons/${LID}/pages/1/clear`, { teacher: 'u1', body: {} });
+        assert.strictEqual(r.status, 200);
+        assert.strictEqual(r.body.removed, 1200);
+        assert.strictEqual(r.body.more, false);
+        assert.strictEqual([...s.fb.docs.keys()].filter(p => p.startsWith(`class_lessons/${LID}/strokes/`)).length, 0);
+    } finally { s.close(); }
+});
+
 test('선 하나 지우기: 학생은 자기 선만, 교사는 아무 선이나, 장부 되돌림', async () => {
     const s = await setup();
     try {

@@ -149,3 +149,22 @@ test('감사 3차 L3: 마지막 로그인 뒤 1년 지난 교사는 반과 동�
     assert.strictEqual(await redis.get(K.code('abc')), null, '학생 코드 색인 지움');
     assert.deepStrictEqual(under(fb, `class_rooms/${R_OLD}`), [], '반과 하위 모음은 같은 실행의 대기열 처리가 지움');
 });
+
+test('감사 4차 M2: 인증 기록 삭제가 실패하면 다시 시도 목록에 남기고, 다음 실행이 다시 지운다', async () => {
+    const { fb, redis, now } = setup();
+    const t = now();
+    const OLD = 'uidold0002';
+    await fb.set(`class_teachers/${OLD}`, { name: '옛', consentVer: 1, lastLoginAt: t - 400 * 86400000 });
+    const real = fb.deleteAuthUser;
+    let fails = 2;   // 탈퇴 처리와 같은 실행 안의 다시 시도까지 실패
+    fb.deleteAuthUser = async uid => { if (fails-- > 0) throw Object.assign(new Error('일시 장애'), { code: 'gcp_error' }); return real(uid); };
+    const { AUTH_RETRY_KEY } = require('../lib/rooms');
+    await createPurge({ fb, redis, now }).run({ budgetMs: 60000 });
+    assert.strictEqual(fb.docs.has(`class_teachers/${OLD}`), false, '동의 기록은 지움');
+    assert.ok(Object.keys((await redis.hgetall(AUTH_RETRY_KEY)) || {}).includes(OLD), '실패한 uid 를 다시 시도 목록에 남김');
+    assert.ok(!(fb.calls.authDeleted || []).includes(OLD));
+    const out = await createPurge({ fb, redis, now }).run({ budgetMs: 60000 });
+    assert.strictEqual(out.authRetried, 1);
+    assert.ok((fb.calls.authDeleted || []).includes(OLD), '다음 실행에서 인증 기록 삭제');
+    assert.deepStrictEqual(Object.keys((await redis.hgetall(AUTH_RETRY_KEY)) || {}), []);
+});

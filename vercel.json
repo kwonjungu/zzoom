@@ -1,7 +1,18 @@
 {
   "version": 2,
-  "regions": ["icn1"],
+  "regions": [
+    "icn1"
+  ],
   "crons": [
-    { "path": "/api/maintenance/purge", "schedule": "0 18 * * *" }
+    {
+      "path": "/api/maintenance/purge",
+      "schedule": "0 18 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/index.html"
+    }
   ]
 }

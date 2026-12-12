@@ -82,8 +82,13 @@ async function mountBoard(el, ctx) {
     if (!window.confirm(mine ? '내 쪽을 모두 지울까요?' : '이 쪽의 판서를 모두 지울까요?')) return;
     try {
       const path = `/lessons/${encodeURIComponent(lid)}/pages/${page}/clear`;
-      const r = isT ? await api.teacherPost(path, {}) : await api.studentCall('POST', path, {});
-      epoch = r.epoch; board.setPage(page, epoch);
+      let r = isT ? await api.teacherPost(path, {}) : await api.studentCall('POST', path, {});
+      epoch = r.epoch; board.setPage(page, epoch); render();
+      // 서버가 다 못 읽었으면(more) 몇 번 더 불러 남은 옛 선을 지운다. 다시 부르면 세대가 또 오르지만 화면은 그 세대로 맞춘다
+      for (let i = 0; r.more && i < 3; i++) {
+        r = isT ? await api.teacherPost(path, {}) : await api.studentCall('POST', path, {});
+        epoch = r.epoch; board.setPage(page, epoch); render();
+      }
     } catch (e) { toast(errText(e)); }
   });
   tools.append(...penBtns, ...hlBtns, ...shapeBtns, gridBtn, fillBtn, clearBtn, lockNote);
@@ -93,7 +98,9 @@ async function mountBoard(el, ctx) {
   function render() {
     // 띄운 학생 판서(shown)는 학생 쪽 번호가 달라도 지금 쪽 위에 겹쳐 보인다
     const extra = shownList.map(s => ({ ...s, page, epoch }));
-    board.setStrokes([...mainList, ...extra]);
+    // 옛 세대 선(쪽을 지운 뒤 아직 지워지는 중인 선)은 그리지 않는다(감사 4차 M1)
+    const cur = mainList.filter(s => (Number(s.epoch) || 0) === epoch);
+    board.setStrokes([...cur, ...extra]);
   }
   function resubscribe() {
     const key = `${mine ? 'mine' : 'shared'}:${page}`;
@@ -109,7 +116,7 @@ async function mountBoard(el, ctx) {
     // 쪽 지우기 세대: 함께 쪽만 규칙이 읽기를 허락한다(각자 쪽은 저장 오류 stale_epoch 로 맞춘다)
     if (!mine) api.watchDoc(`class_lessons/${lid}/pages/p${page}`, d => {
       const e = Number(d?.epoch) || 0;
-      if (e !== epoch) { epoch = e; board.setPage(page, epoch); }
+      if (e !== epoch) { epoch = e; board.setPage(page, epoch); render(); }
     }, onDenied).then(off => { offPage = off; }).catch(() => {});
   }
   function onDenied(e, kind) { if (kind === 'other') toast('실시간 연결이 잠깐 끊겼어요.'); }
