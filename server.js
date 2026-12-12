@@ -86,7 +86,10 @@ app.use('/api', (req, res) => res.status(deps ? 404 : 503).json(deps
     : { error: 'not_ready', message: '서버 설정이 아직 끝나지 않았어요.' }));
 app.use('/api', errorHandler);
 
-app.use(express.static('public'));
+// 정적 파일: Vercel 에서는 CDN 이 public/ 을 먼저 내주지만 주소 맨 앞(/)은 함수로 오므로 직접 돌려준다(절대 경로 — 함수 안 작업 폴더가 다를 수 있음)
+const PUBLIC_DIR = require('path').join(__dirname, 'public');
+app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').sendFile(require('path').join(PUBLIC_DIR, 'index.html')));
+app.use(express.static(PUBLIC_DIR));
 
 if (require.main === module) {
     const port = process.env.PORT || 3300;

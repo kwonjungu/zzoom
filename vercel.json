@@ -8,11 +8,5 @@
       "path": "/api/maintenance/purge",
       "schedule": "0 18 * * *"
     }
-  ],
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/index.html"
-    }
   ]
 }
